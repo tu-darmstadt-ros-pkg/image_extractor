@@ -1,0 +1,17 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<package format="2">
+  <name>image_extractor</name>
+  <version>0.1.0</version>
+  <description> Enables semantic detection of objects. </description>
+  <maintainer email="marek.daniv@stud.tu-darmstadt.de">Marek Daniv</maintainer>
+  <license>TODO: License declaration</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>ament_index_cpp</depend>
+  <depend>rclpy</depend>
+  <exec_depend>sensor_mgs</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
