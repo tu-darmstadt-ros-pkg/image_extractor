@@ -3,10 +3,26 @@ from launch.actions import DeclareLaunchArgument, ExecuteProcess, TimerAction
 from ament_index_python.packages import get_package_share_directory
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-import os
+
+from launch.actions import (
+    RegisterEventHandler,
+    EmitEvent,
+    LogInfo,
+    SetEnvironmentVariable,
+)
+from launch.events import Shutdown
+from launch.event_handlers import OnProcessExit
+
+import launch.logging
+import logging
 
 
 def generate_launch_description():
+
+    # Disable non-relevant logging
+    logging.getLogger("launch").setLevel(logging.ERROR)
+    logging.getLogger("launch_ros").setLevel(logging.ERROR)
+    logging.getLogger("ros2-2").setLevel(logging.ERROR)
 
     bag_path = LaunchConfiguration("bag_path")
     bag_rate = LaunchConfiguration("bag_rate")
@@ -19,7 +35,9 @@ def generate_launch_description():
     )
 
     declare_bag_path = DeclareLaunchArgument(
-        "bag_rate", default_value="10", description="Rate at which the rosbag is played"
+        "bag_rate",
+        default_value="8",
+        description="Rate at which the rosbag is played. Setting it to high can lead to image loss. Consider the presense of many different image topics or high frequency topics.",
     )
 
     declare_save_path = DeclareLaunchArgument(
@@ -43,25 +61,41 @@ def generate_launch_description():
         executable="image_extractor_node.py",
         name="image_extractor_node",
         output="screen",
-        parameters=[{"image_topics": image_topics, "frame_skip": frame_skip, "save_path" : save_path}],
-    )
-
-    # Delay bag playback so the subscriber is ready
-    rosbag_play = TimerAction(
-        period=2.0,
-        actions=[
-            ExecuteProcess(
-                cmd=["ros2", "bag", "play", bag_path, "-r", bag_rate], output="screen"
-            )
+        parameters=[
+            {
+                "image_topics": image_topics,
+                "frame_skip": frame_skip,
+                "save_path": save_path,
+            }
         ],
     )
+
+    rosbag_play = ExecuteProcess(
+        cmd=["ros2", "bag", "play", bag_path, "-r", bag_rate, "--log-level", "error"],
+        output="screen",
+    )
+
+    shutdown_on_exit = RegisterEventHandler(
+        event_handler=OnProcessExit(
+            target_action=rosbag_play,
+            on_exit=[
+                TimerAction(
+                    actions=[EmitEvent(event=Shutdown(reason="Bag finished"))],
+                    period=2.0,
+                ),
+            ],
+        )
+    )
+
+    rosbag_start = TimerAction(actions=[rosbag_play], period=2.0)
 
     return LaunchDescription(
         [
             declare_bag_path,
             declare_save_path,
             declare_image_topics,
-            rosbag_play,
             image_saver_node,
+            rosbag_start,
+            shutdown_on_exit,
         ]
     )
